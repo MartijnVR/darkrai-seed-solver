@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Plan the best Darkrai subskill seed strategy with an in-browser solver.">
+<meta name="theme-color" content="#2563eb">
+<title>Darkrai Seed Solver</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230f172a'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' font-size='36' font-family='Arial' fill='%23ffffff'%3ED%3C/text%3E%3C/svg%3E">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; color: #1f2937; line-height: 1.5; }
+.container { max-width: 700px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 1.5rem; font-weight: 700; margin-bottom: 4px; }
+.subtitle { color: #6b7280; font-size: 0.875rem; margin-bottom: 16px; }
+.card { background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); padding: 16px; margin-bottom: 12px; }
+.card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 10px; }
+.card.disabled { opacity: 0.45; pointer-events: none; }
+.howto-list { margin: 0; padding-left: 18px; color: #374151; font-size: 0.8rem; line-height: 1.6; }
+.howto-note { margin-top: 8px; color: #4b5563; font-size: 0.78rem; line-height: 1.5; }
+
+/* Group builder */
+.group-row { border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px; margin-bottom: 8px; position: relative; }
+.group-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.group-label { font-size: 0.8rem; font-weight: 600; }
+.group-items { display: flex; flex-wrap: wrap; gap: 4px; }
+.item-btn { min-width: 40px; height: 28px; padding: 0 6px; border: 2px solid #d1d5db; border-radius: 6px; background: #fff; font-size: 0.65rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; white-space: nowrap; }
+.item-btn:hover:not(:disabled) { border-color: #9ca3af; }
+.item-btn:disabled { opacity: 0.25; cursor: not-allowed; }
+.item-btn.selected { color: #fff; border-color: transparent; }
+.remove-btn { background: none; border: none; color: #9ca3af; cursor: pointer; font-size: 1.1rem; padding: 0 4px; }
+.remove-btn:hover { color: #ef4444; }
+
+/* Buttons */
+.btn { padding: 6px 14px; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; font-size: 0.8rem; cursor: pointer; font-weight: 500; }
+.btn:hover { background: #f9fafb; }
+.btn-primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+.btn-primary:hover { background: #1d4ed8; }
+.btn-primary:disabled { background: #93c5fd; border-color: #93c5fd; cursor: not-allowed; }
+.btn-sm { padding: 3px 8px; font-size: 0.7rem; }
+.btn-preset { padding: 4px 10px; font-size: 0.75rem; border-radius: 999px; }
+.btn-preset:hover { background: #eff6ff; border-color: #93c5fd; }
+
+/* Controls row */
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.controls label { font-size: 0.8rem; font-weight: 500; }
+.controls select { padding: 4px 8px; border-radius: 6px; border: 1px solid #d1d5db; font-size: 0.8rem; }
+
+/* Solve status */
+.solve-status { font-size: 0.8rem; margin-top: 8px; }
+.solve-status.ok { color: #059669; }
+.solve-status.err { color: #dc2626; }
+
+/* Board */
+.board-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.slot-card { border: 2px solid #e5e7eb; border-radius: 8px; padding: 6px; text-align: center; transition: all 0.2s; }
+.slot-card.target { border-color: #bfdbfe; background: #eff6ff; }
+.slot-card.buffer { border-color: #e5e7eb; background: #f9fafb; }
+.slot-card.highlight { border-color: #f59e0b; background: #fffbeb; box-shadow: 0 0 0 2px #fbbf2480; }
+.slot-label { font-size: 0.7rem; color: #4b5563; font-weight: 600; margin-bottom: 4px; }
+.slot-select { width: 100%; padding: 4px 2px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 0.8rem; font-weight: 500; background: #fff; }
+
+/* Recommendation */
+.rec-box { border-radius: 8px; padding: 14px; margin-bottom: 12px; }
+.rec-box.action { background: #dbeafe; border: 1px solid #60a5fa; }
+.rec-box.won { background: #ecfdf5; border: 1px solid #a7f3d0; }
+.rec-box.waiting { background: #f9fafb; border: 1px solid #e5e7eb; }
+.rec-action { font-size: 1.2rem; font-weight: 700; color: #1e3a8a; }
+.rec-detail { font-size: 0.8rem; color: #1f2937; margin-top: 4px; }
+
+/* Actions table */
+.actions-tbl { width: 100%; font-size: 0.8rem; border-collapse: collapse; }
+.actions-tbl th { text-align: left; padding: 4px 6px; border-bottom: 1px solid #e5e7eb; font-weight: 500; color: #6b7280; }
+.actions-tbl td { padding: 4px 6px; border-bottom: 1px solid #f3f4f6; }
+.actions-tbl tr.best td { font-weight: 600; }
+.actions-tbl .tag { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 0.65rem; font-weight: 600; background: #dbeafe; color: #1e40af; margin-left: 4px; }
+.all-options { margin-top: 12px; }
+.all-options summary { cursor: pointer; font-size: 0.8rem; color: #374151; font-weight: 600; }
+.all-options[open] summary { margin-bottom: 6px; }
+
+/* Outcomes */
+.outcomes { margin-top: 8px; font-size: 0.78rem; }
+.outcome-row { display: flex; gap: 8px; padding: 2px 0; }
+.outcome-pct { width: 45px; text-align: right; color: #6b7280; flex-shrink: 0; }
+.outcome-desc { color: #374151; }
+
+/* Presets */
+.presets { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+
+/* Info */
+.info { font-size: 0.75rem; color: #6b7280; margin-top: 8px; }
+.info a { color: #374151; }
+
+/* Footer */
+.site-footer { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e5e7eb; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* Mobile */
+@media (max-width: 720px) {
+  .container { padding: 12px; }
+  .board-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .btn { min-height: 34px; }
+  .item-btn { min-width: 48px; height: 32px; font-size: 0.72rem; }
+  .slot-select { min-height: 36px; font-size: 0.9rem; }
+  .howto-list { font-size: 0.82rem; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Darkrai Seed Solver</h1>
+  <p class="subtitle">Find the optimal seed strategy for Darkrai's subskill slots.</p>
+  <div class="card" style="padding:12px;">
+    <ol class="howto-list">
+      <li>Choose your desired end-state subskills below.</li>
+      <li>Set how many first slots to check, then click <b>Solve</b>.</li>
+      <li>Enter your current subskills and follow the recommended next seed slot.</li>
+    </ol>
+    <p class="howto-note">
+      <b>Expected seeds</b> is an average, so real runs can be shorter or longer. The solver treats all non-desired subskills as equal, so use judgment before replacing a subskill you personally value.
+    </p>
+  </div>
+
+  <!-- Setup -->
+  <div class="card" id="setup-card">
+    <h2>Desired end-state subskills</h2>
+    <p style="font-size:0.75rem;color:#6b7280;margin-bottom:8px;">
+      Each group is one requirement &mdash; the solver ensures at least one subskill from each group appears somewhere in the first slots you selected. Click subskills to toggle.
+    </p>
+    <div class="presets">
+      <span style="font-size:0.75rem;color:#6b7280;line-height:26px;">Presets:</span>
+      <button class="btn btn-preset" onclick="loadPreset([['BFS'],['HB'],['HSM']], 3)">BFS + HB + HSM &rarr; 3</button>
+      <button class="btn btn-preset" onclick="loadPreset([['BFS'],['HB'],['HSM','HSS']], 3)">BFS + HB + HSM/HSS &rarr; 3</button>
+      <button class="btn btn-preset" onclick="loadPreset([['BFS'],['HB','HSM','HSS']], 3)">BFS + HB/HSM/HSS &rarr; 3</button>
+      <button class="btn btn-preset" onclick="loadPreset([['BFS'],['HB'],['HSM'],['STM'],['HSS']], 5)">BFS+HB+HSM+STM+HSS &rarr; 5</button>
+    </div>
+    <div id="groups-container"></div>
+    <div style="margin-top:4px;display:flex;gap:6px;">
+      <button class="btn btn-sm" onclick="addGroup()">+ Add subskill group</button>
+      <button class="btn btn-sm" onclick="clearGroups()">Clear subskill groups</button>
+    </div>
+    <div class="controls">
+      <label>Slots available for desired subskills:</label>
+      <select id="target-count" onchange="onTargetChange()">
+        <option value="1">1 (up to Lvl 10)</option><option value="2">2 (up to Lvl 25)</option><option value="3" selected>3 (up to Lvl 50)</option><option value="4">4 (up to Lvl 75)</option><option value="5">5 (up to Lvl 100)</option>
+      </select>
+      <div style="flex:1"></div>
+      <button class="btn btn-primary" id="solve-btn" onclick="solve()">Solve</button>
+    </div>
+    <div class="solve-status" id="solve-status"></div>
+  </div>
+
+  <!-- Board -->
+  <div class="card" id="board-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h2 style="margin-bottom:0;">Your subskills</h2>
+      <button class="btn btn-sm" onclick="clearBoard()">Clear subskills</button>
+    </div>
+    <div class="board-grid" id="board-grid"></div>
+    <div class="info" id="board-info">Checked slots are the first slots where your required subskill groups must appear. Buffer slots are temporary scratch space used by the strategy.</div>
+  </div>
+
+  <!-- Recommendation -->
+  <div class="card" id="rec-card">
+    <h2>Recommendation</h2>
+    <div id="rec-content">
+      <div class="rec-box waiting"><span class="rec-action">Set up your desired subskills and solve first</span></div>
+    </div>
+  </div>
+
+  <p class="info" style="margin-top:4px;">
+    Solver runs entirely in your browser. No data is sent anywhere.
+  </p>
+
+  <footer class="site-footer">
+    <p class="info" style="margin-top:0;">
+      Fan-made helper for Pokemon Sleep players. Not affiliated with The Pokemon Company, Nintendo, Creatures Inc., Game Freak, or Select Button.
+    </p>
+    <p class="info footer-links">
+      <span id="app-version">v1.1.0</span>
+      <a id="repo-link" href="#" target="_blank" rel="noopener noreferrer" hidden>View source on GitHub</a>
+      <a id="issues-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Report an issue</a>
+    </p>
+  </footer>
+</div>
+
+<script>
+// ==================== CONSTANTS ====================
+
+const TOTAL_SLOTS = 5;
+const ITEM_ROWS = [
+  ['BFS','HB','ERB'],
+  ['SEB','DSB','REB'],
+  ['HSM','HSS'],
+  ['IFM','IFS'],
+  ['STM','STS'],
+  ['IUL','IUM','IUS'],
+  ['SLUM','SLUS']
+];
+const ALL_ITEMS = ITEM_ROWS.flat();
+const ITEM_NAMES = {
+  BFS:'Berry Finding S', HB:'Helping Bonus', ERB:'Energy Recovery Bonus',
+  SEB:'Sleep EXP Bonus', DSB:'Dream Shard Bonus', REB:'Research EXP Bonus',
+  HSS:'Helping Speed S', HSM:'Helping Speed M',   IFS:'Ingredient Finder S', IFM:'Ingredient Finder M',
+  STS:'Skill Trigger S', STM:'Skill Trigger M',   IUS:'Inventory Up S', IUM:'Inventory Up M',
+  IUL:'Inventory Up L', SLUS:'Skill Level Up S', SLUM:'Skill Level Up M'
+};
+const SLOT_LEVELS = [10, 25, 50, 75, 100];
+function slotLabel(i) { return 'Lvl ' + SLOT_LEVELS[i]; }
+const INF = Infinity;
+const GROUP_COLORS = ['#3b82f6','#10b981','#8b5cf6','#f59e0b','#ef4444'];
+const APP_VERSION = '1.1.0';
+const REPO_URL_OVERRIDE = '';
+const START_WITH_EXAMPLE_SETUP = true;
+const EXAMPLE_SETUP = { groups: [['BFS'], ['HB'], ['HSM']], targets: 3 };
+
+// ==================== SOLVER ENGINE ====================
+
+function stateKey(s) { return s.join(','); }
+
+function expectedCost(transitions, V) {
+  let pSelf = 0, ev = 0;
+  for (const tr of transitions) {
+    if (tr.loop) { pSelf += tr.p; }
+    else {
+      const v = V[stateKey(tr.ns)];
+      if (v === undefined || v === INF) return INF;
+      ev += tr.p * v;
+    }
+  }
+  if (pSelf > 1 - 1e-15) return INF;
+  return (1 + ev) / (1 - pSelf);
+}
+
+class Problem {
+  constructor(groups, nTargets) {
+    this.groups = groups;
+    this.k = groups.length;
+    this.nTargets = nTargets;
+    this.nBuffers = TOTAL_SLOTS - nTargets;
+    this.good = new Set();
+    groups.forEach(g => g.forEach(item => this.good.add(item)));
+    this.bad = new Set(ALL_ITEMS.filter(item => !this.good.has(item)));
+    this.groupSizes = groups.map(g => g.size);
+    this.nBad = this.bad.size;
+    this.nTypes = this.k + 1;
+    this.stateLen = 2 * this.nTypes;
+    this.typeSizes = [...this.groupSizes, this.nBad];
+    this._itemType = {};
+    groups.forEach((g, i) => g.forEach(item => { this._itemType[item] = i; }));
+    this.bad.forEach(item => { this._itemType[item] = this.k; });
+    this.groupLabels = groups.map(g => [...g].sort().join('/'));
+  }
+
+  itemGroup(item) { return this._itemType[item]; }
+  typeLabel(i) { return i < this.k ? this.groupLabels[i] : 'other'; }
+  isWon(s) { for (let i = 0; i < this.k; i++) if (s[i] < 1) return false; return true; }
+  poolCounts(s) { return Array.from({length: this.nTypes}, (_, i) => this.typeSizes[i] - s[i] - s[this.nTypes + i]); }
+  tgtFilled(s) { let n = 0; for (let i = 0; i < this.nTypes; i++) n += s[i]; return n; }
+  bufFilled(s) { let n = 0; for (let i = this.nTypes; i < this.stateLen; i++) n += s[i]; return n; }
+
+  nextFillSlot(s) {
+    const tf = this.tgtFilled(s);
+    if (tf < this.nTargets) return { slot: tf + 1, zone: 'target' };
+    const bf = this.bufFilled(s);
+    if (bf < this.nBuffers) return { slot: this.nTargets + bf + 1, zone: 'buffer' };
+    return null;
+  }
+
+  startState() { return new Array(this.stateLen).fill(0); }
+
+  allStates() {
+    const states = [];
+    const self = this;
+    function enumTgt(idx, current, curSum) {
+      if (idx === self.nTypes) {
+        const tgtFilled = curSum;
+        enumBuf(0, current.slice(), [], 0, tgtFilled);
+        return;
+      }
+      const maxV = Math.min(self.typeSizes[idx], self.nTargets - curSum);
+      for (let v = 0; v <= maxV; v++) { current.push(v); enumTgt(idx + 1, current, curSum + v); current.pop(); }
+    }
+    function enumBuf(idx, tgt, current, curSum, tgtFilled) {
+      if (idx === self.nTypes) {
+        if (curSum > 0 && tgtFilled < self.nTargets) return;
+        states.push([...tgt, ...current]);
+        return;
+      }
+      const maxV = Math.min(self.typeSizes[idx] - tgt[idx], self.nBuffers - curSum);
+      for (let v = 0; v <= maxV; v++) { current.push(v); enumBuf(idx + 1, tgt, current, curSum + v, tgtFilled); current.pop(); }
+    }
+    enumTgt(0, [], 0);
+    return states;
+  }
+
+  actionsFor(s) {
+    const pool = this.poolCounts(s);
+    const total = pool.reduce((a, b) => a + b, 0);
+    if (total === 0) return [];
+    const probs = pool.map(p => p / total);
+    const n = this.nTypes;
+    const acts = [];
+    const makeTrans = (owType, offset) => {
+      const t = [];
+      for (let dt = 0; dt < n; dt++) {
+        if (probs[dt] === 0) continue;
+        if (owType >= 0 && dt === owType) {
+          t.push({ p: probs[dt], ns: [...s], loop: true });
+        } else {
+          const ns = [...s]; ns[offset + dt]++; if (owType >= 0) ns[offset + owType]--;
+          t.push({ p: probs[dt], ns, loop: false });
+        }
+      }
+      return t;
+    };
+    const nf = this.nextFillSlot(s);
+    if (nf) {
+      if (nf.zone === 'target') acts.push({ name: 'fill_target', trans: makeTrans(-1, 0) });
+      else acts.push({ name: 'fill_buffer', trans: makeTrans(-1, n) });
+    }
+    for (let i = 0; i < n; i++) {
+      if (s[i] > 0) { const t = makeTrans(i, 0); if (t.some(tr => !tr.loop)) acts.push({ name: `ow_t_${i}`, trans: t }); }
+    }
+    if (this.nBuffers > 0) {
+      for (let i = 0; i < n; i++) {
+        if (s[n + i] > 0) { const t = makeTrans(i, n); if (t.some(tr => !tr.loop)) acts.push({ name: `ow_b_${i}`, trans: t }); }
+      }
+    }
+    return acts;
+  }
+
+  solveDP() {
+    const states = this.allStates();
+    const V = {}, policy = {};
+    for (const s of states) V[stateKey(s)] = this.isWon(s) ? 0 : 1000;
+    let iters = 0;
+    for (let iter = 1; iter <= 100000; iter++) {
+      iters = iter; let maxDelta = 0;
+      for (const s of states) {
+        const sk = stateKey(s);
+        if (this.isWon(s)) continue;
+        let bestV = INF, bestA = null;
+        for (const act of this.actionsFor(s)) {
+          const v = expectedCost(act.trans, V);
+          if (v < bestV) { bestV = v; bestA = act.name; }
+        }
+        if (bestA === null) continue;
+        const delta = Math.abs(V[sk] - bestV);
+        if (delta > maxDelta) maxDelta = delta;
+        V[sk] = bestV; policy[sk] = bestA;
+      }
+      if (maxDelta < 1e-13) break;
+    }
+    return { V, policy, iters, states };
+  }
+
+  compressedState(slots) {
+    const s = new Array(this.stateLen).fill(0);
+    for (let i = 0; i < this.nTargets; i++) { if (slots[i]) s[this.itemGroup(slots[i])]++; }
+    for (let i = this.nTargets; i < TOTAL_SLOTS; i++) { if (slots[i]) s[this.nTypes + this.itemGroup(slots[i])]++; }
+    return s;
+  }
+
+  slotForAction(action, slots) {
+    if (action === 'fill_target') return slots.findIndex((s, i) => i < this.nTargets && !s);
+    if (action === 'fill_buffer') return slots.findIndex((s, i) => i >= this.nTargets && !s);
+    const m = action.match(/^ow_([tb])_(\d+)$/);
+    if (m) {
+      const start = m[1] === 't' ? 0 : this.nTargets;
+      const end = m[1] === 't' ? this.nTargets : TOTAL_SLOTS;
+      const ti = parseInt(m[2]);
+      for (let i = start; i < end; i++) { if (slots[i] && this.itemGroup(slots[i]) === ti) return i; }
+    }
+    return -1;
+  }
+
+  actionLabel(name, s) {
+    if (name === 'fill_target') {
+      const idx = s ? this.tgtFilled(s) : 0;
+      return `Use seed on ${slotLabel(idx)}`;
+    }
+    if (name === 'fill_buffer') {
+      const idx = s ? this.nTargets + this.bufFilled(s) : this.nTargets;
+      return `Use seed on ${slotLabel(idx)}`;
+    }
+    const m = name.match(/^ow_([tb])_(\d+)$/);
+    if (m) {
+      const ti = parseInt(m[2]);
+      return `Replace ${this.typeLabel(ti)} in ${m[1] === 't' ? 'target' : 'buffer'}`;
+    }
+    return name;
+  }
+}
+
+// ==================== APP STATE ====================
+
+let appGroups = [new Set(), new Set()];
+let appTargetCount = 3;
+let solution = null; // { problem, V, policy, states }
+let board = [null, null, null, null, null];
+
+// ==================== GROUP BUILDER ====================
+
+function getAssignedItems() {
+  const map = {};
+  appGroups.forEach((g, gi) => g.forEach(item => { map[item] = gi; }));
+  return map;
+}
+
+function renderGroups(skipClear) {
+  const container = document.getElementById('groups-container');
+  const assigned = getAssignedItems();
+  container.innerHTML = '';
+  appGroups.forEach((group, gi) => {
+    const color = GROUP_COLORS[gi % GROUP_COLORS.length];
+    const row = document.createElement('div');
+    row.className = 'group-row';
+    const header = document.createElement('div');
+    header.className = 'group-header';
+    header.innerHTML = `<span class="group-label" style="color:${color}">Group ${gi + 1}${group.size > 0 ? ': need ' + [...group].sort().join(' or ') : ''}</span>`;
+    if (appGroups.length > 1) {
+      const rb = document.createElement('button');
+      rb.className = 'remove-btn';
+      rb.textContent = '\u00d7';
+      rb.onclick = () => removeGroup(gi);
+      header.appendChild(rb);
+    }
+    row.appendChild(header);
+    const items = document.createElement('div');
+    items.className = 'group-items';
+    ALL_ITEMS.forEach(item => {
+      const btn = document.createElement('button');
+      btn.className = 'item-btn';
+      btn.textContent = ITEM_NAMES[item] || item;
+      btn.title = item;
+      const owner = assigned[item];
+      if (owner !== undefined && owner !== gi) {
+        btn.disabled = true;
+      } else if (group.has(item)) {
+        btn.classList.add('selected');
+        btn.style.background = color;
+        btn.style.borderColor = color;
+      }
+      btn.onclick = () => toggleItem(gi, item);
+      items.appendChild(btn);
+    });
+    row.appendChild(items);
+    container.appendChild(row);
+  });
+  if (!skipClear) clearSolution();
+}
+
+function toggleItem(gi, item) {
+  if (appGroups[gi].has(item)) appGroups[gi].delete(item);
+  else appGroups[gi].add(item);
+  renderGroups();
+}
+
+function addGroup() {
+  if (appGroups.length >= 5) return;
+  appGroups.push(new Set());
+  renderGroups();
+}
+
+function removeGroup(gi) {
+  appGroups.splice(gi, 1);
+  if (appGroups.length === 0) appGroups.push(new Set());
+  renderGroups();
+}
+
+function onTargetChange() {
+  appTargetCount = parseInt(document.getElementById('target-count').value);
+  clearSolution();
+  renderBoard();
+}
+
+function loadPreset(groups, targets) {
+  appGroups = groups.map(g => new Set(g));
+  appTargetCount = targets;
+  document.getElementById('target-count').value = targets;
+  renderGroups();
+  renderBoard();
+}
+
+function clearGroups() {
+  appGroups = [new Set(), new Set()];
+  renderGroups();
+  renderBoard();
+}
+
+function clearBoard() {
+  board = [null, null, null, null, null];
+  renderBoard();
+  updateRecommendation();
+}
+
+// ==================== SOLVE ====================
+
+function clearSolution() {
+  solution = null;
+  document.getElementById('solve-status').textContent = '';
+  document.getElementById('solve-status').className = 'solve-status';
+  updateRecommendation();
+}
+
+function solve() {
+  const statusEl = document.getElementById('solve-status');
+
+  // Validate
+  const nonEmpty = appGroups.filter(g => g.size > 0);
+  if (nonEmpty.length === 0) {
+    statusEl.textContent = 'Add at least one subskill to a group.';
+    statusEl.className = 'solve-status err';
+    return;
+  }
+  // Remove empty groups
+  appGroups = nonEmpty;
+  renderGroups(true);
+
+  if (appGroups.length > appTargetCount) {
+    statusEl.textContent = `${appGroups.length} groups but only ${appTargetCount} target slots — impossible.`;
+    statusEl.className = 'solve-status err';
+    return;
+  }
+  // Check overlaps
+  const seen = new Set();
+  for (const g of appGroups) {
+    for (const item of g) {
+      if (seen.has(item)) {
+        statusEl.textContent = `Subskill ${item} is in multiple groups.`;
+        statusEl.className = 'solve-status err';
+        return;
+      }
+      seen.add(item);
+    }
+  }
+
+  statusEl.textContent = 'Solving...';
+  statusEl.className = 'solve-status';
+
+  // Run async to let UI update
+  setTimeout(() => {
+    try {
+      const t0 = performance.now();
+      const prob = new Problem(appGroups.map(g => new Set(g)), appTargetCount);
+      const result = prob.solveDP();
+      const dt = performance.now() - t0;
+      const ev = result.V[stateKey(prob.startState())];
+      solution = { problem: prob, V: result.V, policy: result.policy, states: result.states };
+      statusEl.innerHTML = `Solved in ${dt.toFixed(0)}ms &mdash; <b>${ev.toFixed(1)} avg seeds</b> from empty &mdash; ${result.states.length} states`;
+      statusEl.className = 'solve-status ok';
+      renderBoard();
+      updateRecommendation();
+    } catch (e) {
+      statusEl.textContent = `Error: ${e.message}`;
+      statusEl.className = 'solve-status err';
+    }
+  }, 20);
+}
+
+// ==================== BOARD ====================
+
+function renderBoard() {
+  const grid = document.getElementById('board-grid');
+  grid.innerHTML = '';
+
+  for (let i = 0; i < TOTAL_SLOTS; i++) {
+    const isTarget = i < appTargetCount;
+    const card = document.createElement('div');
+    card.className = `slot-card ${isTarget ? 'target' : 'buffer'}`;
+    card.id = `slot-card-${i}`;
+
+    const label = document.createElement('div');
+    label.className = 'slot-label';
+    label.textContent = isTarget ? `${slotLabel(i)} (target)` : `${slotLabel(i)} (buffer)`;
+    card.appendChild(label);
+
+    const sel = document.createElement('select');
+    sel.className = 'slot-select';
+    sel.id = `slot-sel-${i}`;
+    sel.onchange = () => onSlotChange(i);
+
+    // Empty option
+    const emptyOpt = document.createElement('option');
+    emptyOpt.value = '';
+    emptyOpt.textContent = '\u2014';
+    sel.appendChild(emptyOpt);
+
+    if (solution) {
+      // Group items by group, then other
+      const prob = solution.problem;
+      const usedItems = new Set(board.filter((b, j) => b && j !== i));
+
+      for (let gi = 0; gi < prob.k; gi++) {
+        const grp = document.createElement('optgroup');
+        grp.label = `Group ${gi+1}: ${prob.groupLabels[gi]}`;
+        for (const item of [...prob.groups[gi]].sort()) {
+          const opt = document.createElement('option');
+          opt.value = item;
+          opt.textContent = `${item} - ${ITEM_NAMES[item] || item}`;
+          if (usedItems.has(item)) opt.disabled = true;
+          grp.appendChild(opt);
+        }
+        sel.appendChild(grp);
+      }
+      const otherGrp = document.createElement('optgroup');
+      otherGrp.label = 'Other';
+      for (const item of [...prob.bad].sort()) {
+        const opt = document.createElement('option');
+        opt.value = item;
+        opt.textContent = `${item} - ${ITEM_NAMES[item] || item}`;
+        if (usedItems.has(item)) opt.disabled = true;
+        otherGrp.appendChild(opt);
+      }
+      sel.appendChild(otherGrp);
+    } else {
+      const usedItems = new Set(board.filter((b, j) => b && j !== i));
+      for (const item of ALL_ITEMS) {
+        const opt = document.createElement('option');
+        opt.value = item;
+        opt.textContent = `${item} - ${ITEM_NAMES[item] || item}`;
+        if (usedItems.has(item)) opt.disabled = true;
+        sel.appendChild(opt);
+      }
+    }
+
+    sel.value = board[i] || '';
+
+    // Sequential constraint: disable if previous slot is empty
+    if (i > 0 && !board[i - 1]) {
+      sel.disabled = true;
+      board[i] = null;
+      sel.value = '';
+    }
+
+    card.appendChild(sel);
+    grid.appendChild(card);
+  }
+}
+
+function onSlotChange(i) {
+  const sel = document.getElementById(`slot-sel-${i}`);
+  const val = sel.value || null;
+  board[i] = val;
+
+  // Sequential constraint: clear all slots after an emptied slot
+  if (!val) {
+    for (let j = i + 1; j < TOTAL_SLOTS; j++) board[j] = null;
+  }
+
+  renderBoard();
+  updateRecommendation();
+}
+
+// ==================== RECOMMENDATION ====================
+
+function updateRecommendation() {
+  const content = document.getElementById('rec-content');
+
+  if (!solution) {
+    content.innerHTML = '<div class="rec-box waiting"><span class="rec-action">Set up your desired subskills and solve first</span></div>';
+    clearHighlights();
+    return;
+  }
+
+  const prob = solution.problem;
+  const s = prob.compressedState(board);
+  const sk = stateKey(s);
+
+  if (prob.isWon(s)) {
+    content.innerHTML = '<div class="rec-box won"><span class="rec-action">Goal reached!</span><div class="rec-detail">All required subskill groups are present in the checked slots.</div></div>';
+    clearHighlights();
+    return;
+  }
+
+  if (!(sk in solution.V)) {
+    content.innerHTML = '<div class="rec-box waiting"><span class="rec-action">Invalid board state</span><div class="rec-detail">This combination is not reachable. Check sequential fill order.</div></div>';
+    clearHighlights();
+    return;
+  }
+
+  const ev = solution.V[sk];
+  const bestAction = solution.policy[sk];
+  const bestSlot = prob.slotForAction(bestAction, board);
+
+  // Concrete description
+  let desc;
+  if (bestSlot >= 0) {
+    const item = board[bestSlot];
+    if (item) {
+      desc = `Replace ${item} at ${slotLabel(bestSlot)}`;
+    } else {
+      desc = `Fill ${slotLabel(bestSlot)} (empty)`;
+    }
+  } else {
+    desc = prob.actionLabel(bestAction, s);
+  }
+
+  // All actions ranked
+  const acts = prob.actionsFor(s);
+  const ranked = acts.map(act => ({
+    name: act.name,
+    trans: act.trans,
+    ev: expectedCost(act.trans, solution.V),
+    slot: prob.slotForAction(act.name, board)
+  })).sort((a, b) => a.ev - b.ev);
+
+  const bestEv = ranked.length > 0 ? ranked[0].ev : 0;
+
+  // Build recommendation HTML
+  let html = `<div class="rec-box action">`;
+  html += `<div class="rec-action">${desc}</div>`;
+  html += `<div class="rec-detail">Expected seeds remaining: ${ev.toFixed(2)}</div>`;
+  html += `</div>`;
+
+  // Draw outcomes for best action
+  if (ranked.length > 0) {
+    const best = ranked[0];
+    html += `<div class="outcomes"><b style="font-size:0.8rem;">If you use seed on ${slotLabel(best.slot)}:</b>`;
+    for (const tr of best.trans) {
+      const pct = (tr.p * 100).toFixed(0);
+      if (tr.loop) {
+        html += `<div class="outcome-row"><span class="outcome-pct">${pct}%</span><span class="outcome-desc">draw same type back (no change, try again)</span></div>`;
+      } else {
+        // Figure out what type was drawn
+        const diff = [];
+        for (let j = 0; j < tr.ns.length; j++) {
+          if (tr.ns[j] !== s[j]) diff.push(j);
+        }
+        let drawDesc = '';
+        // Find the type that increased
+        for (let j = 0; j < prob.nTypes; j++) {
+          const tIdx = j; const bIdx = prob.nTypes + j;
+          if (tr.ns[tIdx] > s[tIdx] || tr.ns[bIdx] > s[bIdx]) {
+            drawDesc = `draw ${prob.typeLabel(j)}`;
+            break;
+          }
+        }
+        const nsV = solution.V[stateKey(tr.ns)];
+        const won = prob.isWon(tr.ns);
+        if (won) {
+          drawDesc += ' \u2014 goal reached!';
+        } else if (nsV !== undefined) {
+          drawDesc += ` \u2014 ${nsV.toFixed(1)} seeds left`;
+        }
+        html += `<div class="outcome-row"><span class="outcome-pct">${pct}%</span><span class="outcome-desc">${drawDesc}</span></div>`;
+      }
+    }
+    html += '</div>';
+  }
+
+  // Actions table
+  if (ranked.length > 1) {
+    html += `<details class="all-options"><summary>Show all options</summary>`;
+    html += `<table class="actions-tbl"><thead><tr><th>Action</th><th>Avg seeds</th><th></th></tr></thead><tbody>`;
+    for (let ri = 0; ri < ranked.length; ri++) {
+      const r = ranked[ri];
+      const isBest = Math.abs(r.ev - bestEv) < 1e-9;
+      let label;
+      if (r.slot >= 0) {
+        const item = board[r.slot];
+        label = item ? `Replace ${item} at ${slotLabel(r.slot)}` : `Fill ${slotLabel(r.slot)} (empty)`;
+      } else {
+        label = prob.actionLabel(r.name, s);
+      }
+      const tag = isBest ? '<span class="tag">best</span>' : '';
+      const cls = isBest ? ' class="best"' : '';
+      html += `<tr${cls}><td>${label}${tag}</td><td>${r.ev.toFixed(2)}</td><td></td></tr>`;
+    }
+    html += `</tbody></table></details>`;
+  }
+
+  content.innerHTML = html;
+
+  // Highlight recommended slot
+  clearHighlights();
+  if (bestSlot >= 0) {
+    const card = document.getElementById(`slot-card-${bestSlot}`);
+    if (card) card.classList.add('highlight');
+  }
+}
+
+function clearHighlights() {
+  for (let i = 0; i < TOTAL_SLOTS; i++) {
+    const card = document.getElementById(`slot-card-${i}`);
+    if (card) card.classList.remove('highlight');
+  }
+}
+
+function inferGithubRepoUrl() {
+  const host = window.location.hostname;
+  if (!host.endsWith('github.io')) return null;
+  const owner = host.split('.')[0];
+  const segments = window.location.pathname.split('/').filter(Boolean);
+  if (segments.length === 0) return `https://github.com/${owner}/${owner}.github.io`;
+  return `https://github.com/${owner}/${segments[0]}`;
+}
+
+function initFooterLinks() {
+  const versionEl = document.getElementById('app-version');
+  if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
+
+  const repoLink = document.getElementById('repo-link');
+  const issuesLink = document.getElementById('issues-link');
+  if (!repoLink || !issuesLink) return;
+
+  const repoUrl = REPO_URL_OVERRIDE || inferGithubRepoUrl();
+  if (!repoUrl) return;
+
+  repoLink.href = repoUrl;
+  repoLink.hidden = false;
+  issuesLink.href = `${repoUrl}/issues/new`;
+  issuesLink.hidden = false;
+}
+
+function initDefaultSetup() {
+  if (!START_WITH_EXAMPLE_SETUP) return;
+  loadPreset(EXAMPLE_SETUP.groups, EXAMPLE_SETUP.targets);
+}
+
+// ==================== INIT ====================
+
+initDefaultSetup();
+if (!START_WITH_EXAMPLE_SETUP) {
+  renderGroups();
+  renderBoard();
+}
+initFooterLinks();
+</script>
+</body>
+</html>
